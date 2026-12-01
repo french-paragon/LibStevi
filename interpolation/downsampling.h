@@ -85,6 +85,10 @@ Multidim::Array<T_O, 2> averagePoolingDownsample(Multidim::Array<T_I, 2, Cstn> c
 	int initialHOffset = hRem/2;
 	int initialVOffset = vRem/2;
 
+    if (input.empty()) {
+        return Multidim::Array<T_O, 2>();
+    }
+
 	Multidim::Array<T_O, 2> output(newHeight, newWidth);
 
 	#pragma omp parallel for
@@ -138,6 +142,9 @@ Multidim::Array<T_O, 3> averagePoolingDownsample(Multidim::Array<T_I, 3, Cstn> c
 	int initialHOffset = hRem/2;
 	int initialVOffset = vRem/2;
 
+    if (input.empty()) {
+        return Multidim::Array<T_O, 3>();
+    }
 	Multidim::Array<T_O, 3> output(newHeight, newWidth, shape[2]);
 
 	#pragma omp parallel for
@@ -174,6 +181,131 @@ Multidim::Array<T_O, 3> averagePoolingDownsample(Multidim::Array<T_I, 3, Cstn> c
 	}
 
 	return output;
+}
+
+template<class T_I, class T_O = T_I, Multidim::ArrayDataAccessConstness Cstn>
+Multidim::Array<T_O, 2> maxPoolingDownsample(Multidim::Array<T_I, 2, Cstn> const& input,
+                                                 DownSampleWindows const& windows) {
+
+    static_assert ((sizeof (T_O) >= sizeof (T_I)) or !std::is_integral_v<T_O>, "cannot output downsampled array with a smaller integral type than the input array.");
+
+    constexpr Multidim::AccessCheck Nc = Multidim::AccessCheck::Nocheck;
+
+    using accT = std::conditional_t<std::is_same_v<T_O, bool>, float, T_O>;
+    using T_E = typename std::conditional_t<std::is_same_v<T_O, bool>, bool, typename TypesManipulations::acc_extended<accT>::type>;
+
+    auto shape = input.shape();
+
+    int newHeight = (shape[0]+(windows.vertical()-1))/windows.vertical();
+    int newWidth = (shape[1]+(windows.horizontal()-1))/windows.horizontal();
+
+    int hRem = newHeight*windows.vertical() - shape[0];
+    int vRem = newWidth*windows.horizontal() - shape[1];
+
+    int initialHOffset = hRem/2;
+    int initialVOffset = vRem/2;
+
+    if (input.empty()) {
+        return Multidim::Array<T_O, 2>();
+    }
+
+    Multidim::Array<T_O, 2> output(newHeight, newWidth);
+
+    #pragma omp parallel for
+    for (int i = 0; i < output.shape()[0]; i++) {
+        for (int j = 0; j < output.shape()[1]; j++) {
+
+            int p_i = i*windows.vertical();
+            int p_j = j*windows.horizontal();
+            T_E val = input.template value<Nc>(p_i, p_j);
+
+            for (int dv = 0; dv < windows.horizontal(); dv++) {
+
+                int p_i = i*windows.vertical() - initialVOffset + dv;
+
+                for (int dh = 0; dh < windows.horizontal(); dh++) {
+
+                    int p_j = j*windows.horizontal() - initialHOffset + dh;
+
+                    if (p_i >= 0 and p_i < shape[0] and p_j >= 0 and p_j < shape[1]) {
+                        if constexpr (std::is_same_v<T_E, bool>) {
+                            val = val or input.template value<Nc>(p_i, p_j);
+                        } else {
+                            val = std::max<T_E>(val, input.template value<Nc>(p_i, p_j));
+                        }
+                    }
+                }
+            }
+
+            output.template at<Nc>(i,j) = static_cast<T_O>(val);
+        }
+    }
+
+    return output;
+}
+
+template<class T_I, class T_O = T_I, Multidim::ArrayDataAccessConstness Cstn>
+Multidim::Array<T_O, 3> maxPoolingDownsample(Multidim::Array<T_I, 3, Cstn> const& input,
+                                             DownSampleWindows const& windows) {
+
+    static_assert ((sizeof (T_O) >= sizeof (T_I)) or !std::is_integral_v<T_O>, "cannot output downsampled array with a smaller integral type than the input array.");
+
+    constexpr Multidim::AccessCheck Nc = Multidim::AccessCheck::Nocheck;
+
+    using accT = std::conditional_t<std::is_same_v<T_O, bool>, float, T_O>;
+    using T_E = typename std::conditional_t<std::is_same_v<T_O, bool>, bool, typename TypesManipulations::acc_extended<accT>::type>;
+
+    auto shape = input.shape();
+
+    int newHeight = (shape[0]+(windows.vertical()-1))/windows.vertical();
+    int newWidth = (shape[1]+(windows.horizontal()-1))/windows.horizontal();
+
+    int hRem = newHeight*windows.vertical() - shape[0];
+    int vRem = newWidth*windows.horizontal() - shape[1];
+
+    int initialHOffset = hRem/2;
+    int initialVOffset = vRem/2;
+
+    if (input.empty()) {
+        return Multidim::Array<T_O, 3>();
+    }
+
+    Multidim::Array<T_O, 3> output(newHeight, newWidth, shape[2]);
+
+    #pragma omp parallel for
+    for (int i = 0; i < output.shape()[0]; i++) {
+        for (int j = 0; j < output.shape()[1]; j++) {
+
+            for (int f = 0; f < shape[2]; f++) {
+                int p_i = i*windows.vertical();
+                int p_j = j*windows.horizontal();
+                T_E val = input.template value<Nc>(p_i, p_j,f);
+
+                for (int dv = 0; dv < windows.horizontal(); dv++) {
+
+                    int p_i = i*windows.vertical() - initialVOffset + dv;
+
+                    for (int dh = 0; dh < windows.horizontal(); dh++) {
+
+                        int p_j = j*windows.horizontal() - initialHOffset + dh;
+
+                        if (p_i >= 0 and p_i < shape[0] and p_j >= 0 and p_j < shape[1]) {
+                            if constexpr (std::is_same_v<T_E, bool>) {
+                                val = val or input.template value<Nc>(p_i, p_j,f);
+                            } else {
+                                val = std::max<T_E>(val, input.template value<Nc>(p_i, p_j,f));
+                            }
+                        }
+                    }
+                }
+
+
+                output.template at<Nc>(i,j,f) = static_cast<T_O>(val);
+            }
+        }
+    }
+
+    return output;
 }
 
 } // namespace Interpolation
