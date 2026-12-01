@@ -10,7 +10,11 @@ namespace StereoVision {
 namespace SparseMatching {
 
 template<typename T>
-std::vector<std::array<float, 2>> nonLocalMaximumPointSelection(Multidim::Array<T, 2, Multidim::ConstView> const& score, int radius, T threshold, int n = -1) {
+std::vector<std::array<float, 2>> nonLocalMaximumPointSelection(Multidim::Array<T, 2, Multidim::ConstView> const& score,
+                                                                Multidim::Array<bool, 2, Multidim::ConstView> const& mask,
+                                                                int radius,
+                                                                T threshold,
+                                                                int n = -1) {
 
     if (n == 0) {
         return std::vector<std::array<float, 2>>();
@@ -25,6 +29,12 @@ std::vector<std::array<float, 2>> nonLocalMaximumPointSelection(Multidim::Array<
 
     for (int i = 0; i < shape[0]; i++) {
         for (int j = 0; j < shape[1]; j++) {
+            if (!mask.empty()) {
+                bool inMask = mask.valueOrAlt({i,j}, false);
+                if (!inMask) {
+                    continue;
+                }
+            }
             T val = score.valueUnchecked(i,j);
             if (val == localMax.valueUnchecked(i,j) and val > threshold) {
                 tmp.push_back({static_cast<float>(i),static_cast<float>(j), val});
@@ -51,6 +61,17 @@ std::vector<std::array<float, 2>> nonLocalMaximumPointSelection(Multidim::Array<
 
     return ret;
 }
+
+template<typename T>
+std::vector<std::array<float, 2>> nonLocalMaximumPointSelection(Multidim::Array<T, 2, Multidim::ConstView> const& score, int radius, T threshold, int n = -1) {
+
+    return nonLocalMaximumPointSelection(score,
+                                         Multidim::Array<bool, 2, Multidim::ConstView>(),
+                                         radius,
+                                         threshold,
+                                         n);
+}
+
 
 } // namespace SparseMatching
 } // namespace StereoVision
