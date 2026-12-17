@@ -62,7 +62,7 @@ endif()
 FetchContent_Declare(
   MultidimArrays
   GIT_REPOSITORY https://github.com/french-paragon/MultidimArrays.git
-  GIT_TAG 78d674a3a3713feee4ced37a95fef3b53cc2832b
+  GIT_TAG 7542937b34bd72fc92d041a112764b7bfeb90cbc
   FIND_PACKAGE_ARGS
 )
 FetchContent_MakeAvailable(MultidimArrays)
